@@ -6,7 +6,6 @@
 #include <unistd.h>
 #include <iostream>
 
-
 namespace cse4733
 {
 
@@ -42,7 +41,7 @@ namespace cse4733
         if (rc < 0)
         {
             fprintf(stderr, "fork failed\n");
-            exit(1);
+            return false;
         }
         else if (rc == 0)
         {
@@ -53,7 +52,7 @@ namespace cse4733
             printf("parent of %d (pid:%d)\n",
                    rc, (int)getpid());
         }
-        
+
         return false;
     }
 
@@ -74,6 +73,8 @@ namespace cse4733
         //   Store the child process ID
         //   Print the parent process ID
         //   Print the child process ID
+        printf("parent (pid:%d)\n", (int)getpid());
+        printf("child (pid:%d)\n", pid);
     }
 
     void process::handleChildExitStatus(int status, pid_t pid)
@@ -84,17 +85,37 @@ namespace cse4733
         //    Print a message with the child process ID with the exit status.
         // ELSE IF the child process did not terminate normally
         //    Print an error message with the child process ID
+        if (WIFEXITED(status))
+        {
+            printf("Child %d terminated with exit status %d\n", pid, WEXITSTATUS(status));
+        }
+        else
+        {
+            printf("Child %d did not terminate normally\n", pid);
+        }
     }
 
     auto process::wait() -> std::optional<int>
     {
-        // Declare a variable to hold the status of the child process
-        // Use the Waitpid system call to wait for the child process to change state (e.g., to terminate)
-        // Check if the Waitpid system call succeeded
-        // If the Waitpid system call failed, print an error message and return std::nullopt
-        // Else if the Waitpid system call succeeded, handle the child's exit status
-        // Return the exit status of the child process
-        return std::nullopt;
+        int status;
+        // Wait for the child process to change state (e.g., to terminate)
+        auto pid = sysCalls->Waitpid(processId, &status, 0);
+        if (!pid.has_value())
+        {
+            std::cerr << "Failed to wait on child process.\n";
+            return std::nullopt;
+        }
+        // Handle the child's exit status
+        handleChildExitStatus(status, pid.value());
+        if (WIFEXITED(status))
+        {
+            return WEXITSTATUS(status);
+        }
+        else
+        {
+            errorMessage = "Child process did not terminate normally.";
+            return std::nullopt;
+        }
     }
 
     auto process::get_id() const -> pid_t
